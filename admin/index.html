@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>워킹마스터 관리자 (데모)</title>
+<meta name="description" content="워킹마스터 정보 사이트 관리자 데모 — 상품 등록, 품절, 공지, 문의함, 변경 기록">
+<link rel="stylesheet" href="admin.css">
+</head><body>
+<div id="login" class="login">
+  <form id="loginForm" class="login-box">
+    <h1>워킹마스터 관리자</h1>
+    <p class="small">데모 계정은 아래에 적어 두었습니다. 실제 운영 로그인은 서버에서 확인합니다.</p>
+    <label>아이디<input name="id" autocomplete="username" required></label>
+    <label>비밀번호<input name="pw" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="loginErr" hidden>아이디나 비밀번호가 다릅니다.</p>
+    <button type="submit">들어가기</button>
+    <p class="demo">데모 계정 <b>wm</b> / <b>demo1234</b></p>
+  </form>
+</div>
+<div id="app" class="app" hidden>
+  <aside class="side">
+    <p class="side-brand">워킹마스터<br><span>관리자 · 데모</span></p>
+    <nav id="menu">
+      <a href="#home" data-v="home">지금 하실 일</a>
+      <a href="#products" data-v="products">상품</a>
+      <a href="#soldout" data-v="soldout">품절</a>
+      <a href="#notice" data-v="notice">공지</a>
+      <a href="#inbox" data-v="inbox">문의함</a>
+      <a href="#log" data-v="log">변경 기록</a>
+    </nav>
+    <p class="side-foot"><a href="../" target="_blank" rel="noopener">사이트 새 창으로 보기</a><br><button type="button" id="logout">나가기</button></p>
+  </aside>
+  <main id="view" class="view"></main>
+</div>
+<div id="dlg" class="dlg" hidden><div class="dlg-box"><p id="dlgMsg"></p><div class="dlg-act"><button type="button" id="dlgNo">취소</button><button type="button" id="dlgYes">확인</button></div></div></div>
+<script src="data.js"></script>
+<script src="admin.js"></script>
+</body></html>
