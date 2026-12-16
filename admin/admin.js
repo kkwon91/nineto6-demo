@@ -34,7 +34,7 @@
   function route() {
     var h = (location.hash || '#home').slice(1).split('/');
     document.querySelectorAll('#menu a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-v') === h[0]); });
-    ({ home: home, products: products, soldout: soldout, notice: notice, inbox: inbox, log: logView })[h[0]] ? ({ home: home, products: products, soldout: soldout, notice: notice, inbox: inbox, log: logView })[h[0]](h[1]) : home();
+    ({ home: home, products: products, soldout: soldout, notice: notice, inbox: inbox, member: member, log: logView })[h[0]] ? ({ home: home, products: products, soldout: soldout, notice: notice, inbox: inbox, member: member, log: logView })[h[0]](h[1]) : home();
     window.scrollTo(0, 0);
   }
 
@@ -155,6 +155,36 @@
       list.map(function (q) { return '<div class="inq"><div><b>' + esc(q.topic) + '</b> · ' + esc(q.who) + ' · <span class="small">' + q.at + '</span><p>' + esc(q.body) + '</p></div><div><label>상태<select data-id="' + q.id + '">' + ST.map(function (x) { return '<option' + (x === q.status ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label><label>메모<input data-memo="' + q.id + '" value="' + esc(q.memo) + '"></label></div></div>'; }).join('');
     V.querySelectorAll('select[data-id]').forEach(function (sel) { sel.onchange = function () { var s = load(); var q = s.inbox.filter(function (x) { return x.id == sel.getAttribute('data-id'); })[0]; var b = q.status; q.status = sel.value; save(s); log('문의 ' + q.id + ' 상태', b, q.status); }; });
     V.querySelectorAll('input[data-memo]').forEach(function (inp) { inp.onchange = function () { var s = load(); var q = s.inbox.filter(function (x) { return x.id == inp.getAttribute('data-memo'); })[0]; var b = q.memo; q.memo = inp.value; save(s); log('문의 ' + q.id + ' 메모', b || '없음', q.memo); }; });
+  }
+
+  // ---- 회원·로그인·주문 연결 (12-16) ----
+  // 지금(길 1): 회원·적립금·주문·결제는 카페24 공식몰. 이 사이트는 로그인 화면으로 잇기만 한다.
+  // 길 3(우리 몰에서 결제)로 바꿀 때 켤 로그인과, 키를 받는 사람(사용자·고객)을 한 화면에 둔다. 키 값은 이 화면에 적지 않는다.
+  var LOGINS = [
+    { k: 'kakao', name: '카카오', now: '공식몰 로그인 화면에 있음(카카오싱크)', own: '카카오 디벨로퍼스 앱 + 비즈 앱 전환(사업자). 이메일은 전환만으로, 이름·휴대폰은 비즈니스 정보 심사·개인정보 항목 심사', get: '회원번호, 닉네임, 이메일 / 심사 뒤 이름·휴대폰', pick: true },
+    { k: 'naver', name: '네이버', now: '공식몰 로그인 화면에 있음', own: '네이버 개발자센터 애플리케이션 등록(서비스 주소) → 실제 적용 전 검수 요청', get: '회원 식별값, 이름, 이메일, 휴대폰 등 고른 항목', pick: true },
+    { k: 'apple', name: '애플', now: '공식몰 로그인 화면에 없음', own: 'Apple Developer Program(연 99달러) 가입 뒤 웹용 설정', get: '식별값, 이메일(가린 주소일 수 있음), 이름', pick: false },
+    { k: 'google', name: '구글', now: '공식몰 로그인 화면에 없음', own: '구글 클라우드 OAuth 동의 화면·클라이언트 등록', get: '식별값, 이메일, 이름', pick: false },
+    { k: 'toss', name: '토스', now: '없음', own: '공개된 토스 로그인 문서는 토스 앱 안 미니앱(앱인토스)용. 일반 웹사이트용은 확인 필요', get: '—', pick: false }
+  ];
+  var PATHS = [
+    { k: 'p1', name: '길 1 · 지금', d: '고르는 화면은 이 사이트, 로그인·결제·배송·적립금은 공식몰(카페24). 로그인 버튼은 공식몰 로그인 화면으로 이어짐' },
+    { k: 'p2', name: '길 2', d: '이 사이트에서 사이즈까지 고르고 카페24 장바구니로 바로. 로그인·적립금은 여전히 카페24(카페24 앱 설치 필요)' },
+    { k: 'p3', name: '길 3', d: '이 사이트에서 로그인·주문·결제. 카페24 회원·적립금을 옮기려면 개인정보 이전 고지·동의. 새 계약' }
+  ];
+  function member() {
+    var s = load(); var on = s.logins || {}; LOGINS.forEach(function (l) { if (on[l.k] == null) on[l.k] = l.pick; });
+    var path = s.orderPath || 'p1';
+    V.innerHTML = '<h2>회원·로그인·주문</h2><p class="small">회원 정보·적립금·주문은 지금 공식몰(카페24)에 있습니다. 이 화면은 어디서 로그인·결제하는지와, 우리 몰로 옮길 때 켤 간편 로그인을 정리합니다. 키·비밀값은 여기에 적지 않습니다.</p>' +
+      '<h3>주문·결제를 어디서</h3><div class="paths">' + PATHS.map(function (x) { return '<label class="path"><input type="radio" name="op" value="' + x.k + '"' + (x.k === path ? ' checked' : '') + '><span><b>' + x.name + '</b><br>' + esc(x.d) + '</span></label>'; }).join('') + '</div>' +
+      '<p class="small">' + (path === 'p1' ? '지금 사이트의 ‘로그인’ 쪽은 공식몰 로그인 화면으로 갑니다.' : '데모라 고르기만 기록합니다. 운영에서는 이 선택에 맞춰 로그인·주문 버튼이 바뀝니다.') + '</p>' +
+      '<h3>간편 로그인</h3><table><thead><tr><th>켬</th><th>로그인</th><th>지금 공식몰</th><th>우리 몰에 붙이려면</th><th>받는 정보</th></tr></thead><tbody>' +
+      LOGINS.map(function (l) { return '<tr><td><input type="checkbox" style="width:auto" data-l="' + l.k + '"' + (on[l.k] ? ' checked' : '') + ' aria-label="' + l.name + ' 켜기"></td><td><b>' + l.name + '</b></td><td>' + esc(l.now) + '</td><td>' + esc(l.own) + '</td><td>' + esc(l.get) + '</td></tr>'; }).join('') + '</tbody></table>' +
+      '<p class="small">제안: 카카오·네이버 둘(지금 공식몰과 같음). 카카오·네이버 회원번호는 앱마다 다르게 나와, 공식몰에서 쓰던 회원을 알아보려면 같은 앱을 이어 써야 합니다(확인 필요).</p>' +
+      '<h3>키를 받을 사람</h3><table><thead><tr><th>할 일</th><th>누가</th><th>상태</th></tr></thead><tbody>' +
+      [['카카오 디벨로퍼스 앱·비즈 앱 전환·동의항목 심사', '고객(사업자 이름)'], ['카카오톡 채널 연결(카카오싱크·알림톡)', '고객'], ['네이버 개발자센터 애플리케이션·검수', '고객'], ['결제(PG)·네이버페이·카카오페이 가맹', '고객(길 3일 때만)'], ['카페24 앱 설치 허락', '고객(길 2일 때만)']].map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>아직</td></tr>'; }).join('') + '</tbody></table>';
+    V.querySelectorAll('input[name=op]').forEach(function (r) { r.onchange = function () { var s = load(); var b = (PATHS.filter(function (x) { return x.k === (s.orderPath || 'p1'); })[0] || {}).name; s.orderPath = r.value; save(s); log('주문·결제 길', b, PATHS.filter(function (x) { return x.k === r.value; })[0].name); member(); }; });
+    V.querySelectorAll('input[data-l]').forEach(function (cb) { cb.onchange = function () { var s = load(); s.logins = s.logins || {}; var k = cb.getAttribute('data-l'); s.logins[k] = cb.checked; save(s); log('간편 로그인 ' + LOGINS.filter(function (l) { return l.k === k; })[0].name, cb.checked ? '끔' : '켬', cb.checked ? '켬' : '끔'); }; });
   }
 
   function logView() {

@@ -54,3 +54,7 @@ legend { font-weight:700; padding:0 6px; }
 
 /* 휴대폰: 색 표를 한 줄에 하나씩 쌓기 */
 @media (max-width:620px){ table.colors-ed, table.colors-ed tbody, table.colors-ed tr, table.colors-ed td{display:block;width:100%} table.colors-ed thead{display:none} table.colors-ed tr{border-top:1px solid #d9dce1;padding:8px 0} table.colors-ed td{border:0;padding:3px 0} table.colors-ed input{width:100%;min-width:0 !important;box-sizing:border-box} }
+
+.paths { display: grid; gap: 8px; margin: 0 0 8px; }
+.path { display: flex; gap: 10px; align-items: flex-start; border: 1px solid #d9dce1; border-radius: 3px; padding: 10px 12px; font-weight: 400; }
+.path input { width: auto; margin-top: 4px; }
