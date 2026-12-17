@@ -2,8 +2,8 @@
 (function () {
   var KEY = 'wm.admin.v1';
   var P = window.WM_PRODUCTS, RULES = window.WM_RULES || [];
-  var SHOE_KEYS = ['사이즈', '발볼', '무게', '굽 높이', '겉감(갑피)', '실리콘이 들어간 자리', '밑창', '세탁'];
-  var INSOLE_KEYS = ['만든 방식', '맞는 신발', '두께', '길이 맞춰 자르기', '사이즈'];
+  var SHOE_KEYS = ['사이즈', '발볼', '무게', '굽 높이', '겉감(갑피)', '실리콘 적용 부위', '밑창', '세탁'];
+  var INSOLE_KEYS = ['구조', '추천 신발', '두께', '길이 재단', '사이즈'];
   var load = function () { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
   var save = function (s) { localStorage.setItem(KEY, JSON.stringify(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
