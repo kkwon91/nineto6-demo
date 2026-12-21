@@ -34,7 +34,8 @@
   function route() {
     var h = (location.hash || '#home').slice(1).split('/');
     document.querySelectorAll('#menu a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-v') === h[0]); });
-    ({ home: home, products: products, soldout: soldout, notice: notice, inbox: inbox, member: member, log: logView })[h[0]] ? ({ home: home, products: products, soldout: soldout, notice: notice, inbox: inbox, member: member, log: logView })[h[0]](h[1]) : home();
+    var R = { home: home, orders: orders, returns: returns, stock: stock, products: products, soldout: soldout, notice: notice, inbox: inbox, member: member, ready: ready, log: logView };
+    R[h[0]] ? R[h[0]](h[1], h[2]) : home();
     window.scrollTo(0, 0);
   }
 
@@ -42,10 +43,11 @@
   function home() {
     var s = load(); var so = s.soldout || {}; var soN = Object.keys(so).reduce(function (a, k) { return a + so[k].length; }, 0);
     var inq = inquiries().filter(function (q) { return q.status === '새 문의'; }).length;
-    var todo = inq ? '새 문의 ' + inq + '건에 답해 주세요.' : tbdCount() ? '상품 쪽 ‘확인 필요’ 칸 ' + tbdCount() + '개를 채워 주세요(사이즈·무게·세탁 등).' : '할 일 없음';
+    var nOrd = orderList().filter(function (o) { return o.status === '결제 완료'; }).length, nRet = retList().filter(function (r) { return r.status !== '완료' && r.status !== '환불 완료'; }).length;
+    var todo = nOrd ? '새 주문 ' + nOrd + '건을 발주 확인해 주세요(예시 주문 포함).' : nRet ? '교환·반품 ' + nRet + '건이 진행 중입니다.' : inq ? '새 문의 ' + inq + '건에 답해 주세요.' : tbdCount() ? '상품 쪽 ‘확인 필요’ 칸 ' + tbdCount() + '개를 채워 주세요(사이즈·무게·세탁 등).' : '할 일 없음';
     var clicks = s.clicks || {};
     V.innerHTML = '<h2>지금 하실 일</h2><p class="todo">' + esc(todo) + '</p>' +
-      '<div class="nums"><div><b>' + P.models.length + '</b>모델(색 ' + P.models.reduce(function (a, m) { return a + m.colors.length; }, 0) + ')</div><div><b>' + soN + '</b>품절 색</div><div><b>' + inq + '</b>새 문의<span class="chip">예시</span></div><div><b>' + tbdCount() + '</b>‘확인 필요’ 칸</div></div>' +
+      '<div class="nums"><div><b>' + nOrd + '</b>새 주문<span class="chip">예시</span></div><div><b>' + nRet + '</b>교환·반품 진행</div><div><b>' + P.models.length + '</b>모델(색 ' + P.models.reduce(function (a, m) { return a + m.colors.length; }, 0) + ')</div><div><b>' + soN + '</b>품절 색</div><div><b>' + inq + '</b>새 문의<span class="chip">예시</span></div><div><b>' + tbdCount() + '</b>‘확인 필요’ 칸</div></div>' +
       '<h3>상품별 ‘공식몰에서 주문’ 누름</h3><p class="small">이 브라우저에서 누른 횟수만 셉니다(데모). 운영판은 방문 기록 서버가 셉니다.</p>' +
       '<table><thead><tr><th>모델</th><th>종류</th><th class="num">누름</th></tr></thead><tbody>' +
       P.models.map(function (m) { return '<tr><td>' + esc(m.name) + '</td><td>' + m.kind + '</td><td class="num">' + (clicks[m.key] || 0) + '</td></tr>'; }).join('') + '</tbody></table>';
@@ -170,14 +172,14 @@
   var PATHS = [
     { k: 'p1', name: '길 1 · 지금', d: '고르는 화면은 이 사이트, 로그인·결제·배송·적립금은 공식몰(카페24). 로그인 버튼은 공식몰 로그인 화면으로 이어짐' },
     { k: 'p2', name: '길 2', d: '이 사이트에서 사이즈까지 고르고 카페24 장바구니로 바로. 로그인·적립금은 여전히 카페24(카페24 앱 설치 필요)' },
-    { k: 'p3', name: '길 3', d: '이 사이트에서 로그인·주문·결제. 카페24 회원·적립금을 옮기려면 개인정보 이전 고지·동의. 새 계약' }
+    { k: 'p3', name: '길 3 · 준비 중(12-21)', d: '이 사이트에서 로그인·주문·결제. 카페24 회원·적립금을 옮기려면 개인정보 이전 고지·동의. 새 계약' }
   ];
   function member() {
     var s = load(); var on = s.logins || {}; LOGINS.forEach(function (l) { if (on[l.k] == null) on[l.k] = l.pick; });
-    var path = s.orderPath || 'p1';
-    V.innerHTML = '<h2>회원·로그인·주문</h2><p class="small">회원 정보·적립금·주문은 지금 공식몰(카페24)에 있습니다. 이 화면은 어디서 로그인·결제하는지와, 우리 몰로 옮길 때 켤 간편 로그인을 정리합니다. 키·비밀값은 여기에 적지 않습니다.</p>' +
+    var path = s.orderPath || 'p3';
+    V.innerHTML = '<h2>회원·로그인</h2><p class="small">회원 정보·적립금·주문은 지금 공식몰(카페24)에 있습니다. 이 화면은 어디서 로그인·결제하는지와, 우리 몰로 옮길 때 켤 간편 로그인을 정리합니다. 키·비밀값은 여기에 적지 않습니다.</p>' +
       '<h3>주문·결제를 어디서</h3><div class="paths">' + PATHS.map(function (x) { return '<label class="path"><input type="radio" name="op" value="' + x.k + '"' + (x.k === path ? ' checked' : '') + '><span><b>' + x.name + '</b><br>' + esc(x.d) + '</span></label>'; }).join('') + '</div>' +
-      '<p class="small">' + (path === 'p1' ? '지금 사이트의 ‘로그인’ 쪽은 공식몰 로그인 화면으로 갑니다.' : '데모라 고르기만 기록합니다. 운영에서는 이 선택에 맞춰 로그인·주문 버튼이 바뀝니다.') + '</p>' +
+      '<p class="small">' + (path === 'p3' ? '우리 몰에서 결제하는 쪽으로 준비합니다. 결제 계약이 끝나기 전까지 사이트의 ‘로그인’·‘주문’ 버튼은 공식몰로 갑니다. 할 일은 ‘결제 준비’ 메뉴에 있습니다.' : path === 'p1' ? '지금 사이트의 ‘로그인’ 쪽은 공식몰 로그인 화면으로 갑니다.' : '데모라 고르기만 기록합니다. 운영에서는 이 선택에 맞춰 로그인·주문 버튼이 바뀝니다.') + '</p>' +
       '<h3>간편 로그인</h3><table><thead><tr><th>켬</th><th>로그인</th><th>지금 공식몰</th><th>우리 몰에 붙이려면</th><th>받는 정보</th></tr></thead><tbody>' +
       LOGINS.map(function (l) { return '<tr><td><input type="checkbox" style="width:auto" data-l="' + l.k + '"' + (on[l.k] ? ' checked' : '') + ' aria-label="' + l.name + ' 켜기"></td><td><b>' + l.name + '</b></td><td>' + esc(l.now) + '</td><td>' + esc(l.own) + '</td><td>' + esc(l.get) + '</td></tr>'; }).join('') + '</tbody></table>' +
       '<p class="small">제안: 카카오·네이버 둘(지금 공식몰과 같음). 카카오·네이버 회원번호는 앱마다 다르게 나와, 공식몰에서 쓰던 회원을 알아보려면 같은 앱을 이어 써야 합니다(확인 필요).</p>' +
@@ -194,4 +196,206 @@
       '<p style="margin-top:20px"><button type="button" class="ghost" id="reset">데모 처음 상태로</button></p>';
     document.getElementById('reset').onclick = function () { ask('품절·공지·문구·기록을 모두 지우고 처음 상태로 돌릴까요?').then(function (y) { if (y) { localStorage.removeItem(KEY); logView(); } }); };
   }
+
+  // ==== 우리 몰 주문(길 3) 관리자 — 12-21 시작 ====
+  // 결제(PG·네이버페이)가 열리기 전에 만들 수 있는 것부터: 주문 처리 흐름, 색×사이즈 재고, 교환·반품, 고객 명의 준비 목록.
+  // 데모는 예시 주문으로 흐름만 보여 준다. 운영판은 결제 승인·네이버페이 주문 API 로 주문이 들어온다.
+  var SITE = window.WM_SITE || {};
+  var SHIP_FEE = SITE.ship_fee || 3000, FREE_OVER = SITE.ship_free_over || 60000, RET_DAYS = SITE.return_days || 7, RET_FEE = SITE.return_fee || 2500;
+  var today = function () { return new Date().toISOString().slice(0, 10); };
+  var CH = { card: '카드·간편결제', naverpay: '네이버페이' };
+  function sizes(m) {
+    var t = String(eff(m, 'spec.사이즈') || ''); var r = t.match(/(\d{3})~(\d{3})/); if (!r) return [];
+    var a = +r[1], b = +r[2], out = [], x;
+    if (/두 사이즈씩/.test(t)) { for (x = a; x < b; x += 10) out.push(x + '~' + (x + 5)); } else { for (x = a; x <= b; x += 5) out.push(String(x)); }
+    return out;
+  }
+  var skey = function (k, c, z) { return k + '|' + c + '|' + z; };
+  function stockGet(s, k, c, z) { var v = (s.stock || {})[skey(k, c, z)]; return v == null ? null : v; }
+  function stockAdd(s, k, c, z, d, why) {
+    s.stock = s.stock || {}; var id = skey(k, c, z); if (s.stock[id] == null) return false; // 재고를 넣지 않은 칸은 세지 않는다
+    var b = s.stock[id]; s.stock[id] = Math.max(0, b + d);
+    s.log = s.log || []; s.log.unshift({ t: now(), who: 'wm(데모)', what: '재고 ' + model(k).name + ' ' + c + ' ' + z + ' (' + why + ')', before: b, after: s.stock[id] });
+    syncSoldout(s, k, c); return true;
+  }
+  function syncSoldout(s, k, c) { // 그 색의 넣은 칸이 모두 0 이면 품절, 하나라도 남으면 판매 중
+    var m = model(k); var vals = sizes(m).map(function (z) { return stockGet(s, k, c, z); }).filter(function (v) { return v != null; });
+    if (!vals.length) return; s.soldout = s.soldout || {}; var l = (s.soldout[k] || []).filter(function (x) { return x !== c; });
+    if (vals.every(function (v) { return v === 0; })) l.push(c); s.soldout[k] = l;
+  }
+  function itemName(it) { return model(it.key).name + ' · ' + it.color + ' · ' + it.size + (/~/.test(it.size) ? '' : 'mm'); }
+  function sumOrder(items) { var g = items.reduce(function (a, i) { return a + i.price * i.qty; }, 0); return { goods: g, ship: g >= FREE_OVER ? 0 : SHIP_FEE, total: g + (g >= FREE_OVER ? 0 : SHIP_FEE) }; }
+
+  // ---- 주문 ----
+  var OST = ['결제 완료', '발주 확인', '발송', '배송 완료'];
+  function orderList() {
+    var s = load(); if (s.orderSeed !== 1) {
+      s.orderSeed = 1;
+      var mk = function (no, at, ch, buyer, ship, items, status, hist) { var t = sumOrder(items); return { no: no, at: at, channel: ch, buyer: buyer, ship: ship, items: items, goods: t.goods, shipFee: t.ship, amount: t.total, status: status, hist: hist, example: true }; };
+      s.orders = (s.orders || []).filter(function (o) { return !o.example; }).concat([
+        mk('NTS20270105-003', '2027-01-05 10:42', 'card', { name: '김○○', phone: '010-****-3318', email: '' }, { name: '김○○', phone: '010-****-3318', zip: '*****', addr: '서울 마포구 ○○로', addr2: '', memo: '문 앞에 놓아 주세요', courier: '', invoice: '' },
+          [{ key: 'original-2-0', color: 'Black', size: '250', qty: 1, price: 159000 }], '결제 완료', [{ t: '2027-01-05 10:42', what: '카드 결제 완료' }]),
+        mk('NTS20270105-002', '2027-01-05 09:15', 'naverpay', { name: '이○○(네이버페이)', phone: '', email: '' }, { name: '이○○', phone: '010-****-7702', zip: '*****', addr: '경기 성남시 ○○구', addr2: '', memo: '', courier: '', invoice: '' },
+          [{ key: 'honeycomb-1-0', color: 'Black', size: '240~245', qty: 2, price: 22800 }], '결제 완료', [{ t: '2027-01-05 09:15', what: '네이버페이 결제 완료' }]),
+        mk('NTS20270104-007', '2027-01-04 18:03', 'card', { name: '박○○', phone: '010-****-1190', email: '' }, { name: '박○○', phone: '010-****-1190', zip: '*****', addr: '부산 해운대구 ○○로', addr2: '', memo: '', courier: '', invoice: '' },
+          [{ key: 'dial-3-0', color: 'Gray', size: '265', qty: 1, price: 259000 }, { key: 'insert', color: 'Black', size: '260~265', qty: 1, price: 29800 }], '발주 확인', [{ t: '2027-01-04 18:03', what: '카드 결제 완료' }, { t: '2027-01-05 08:40', what: '발주 확인' }]),
+        mk('NTS20261228-011', '2026-12-28 14:20', 'card', { name: '최○○', phone: '010-****-5521', email: '' }, { name: '최○○', phone: '010-****-5521', zip: '*****', addr: '대구 수성구 ○○로', addr2: '', memo: '', courier: '계약 택배사', invoice: '000000000000' },
+          [{ key: 'original-1-0', color: 'Beige', size: '240', qty: 1, price: 109000 }], '배송 완료', [{ t: '2026-12-28 14:20', what: '카드 결제 완료' }, { t: '2026-12-29 09:00', what: '발주 확인' }, { t: '2026-12-29 16:10', what: '발송' }, { t: '2026-12-31 11:00', what: '배송 완료' }])
+      ]); save(s);
+    }
+    return load().orders;
+  }
+  function orders(no) {
+    var list = orderList(); if (no) return orderOne(no);
+    var c = function (st) { return list.filter(function (o) { return o.status === st; }).length; };
+    V.innerHTML = '<h2>주문 <span class="small">우리 몰 결제 미리보기</span></h2><p class="small">이 사이트 주문서(카드·간편결제)와 네이버페이로 들어온 주문입니다. 결제 계약(PG·네이버페이)이 끝나면 결제 승인과 네이버페이 주문 관리 API 로 주문이 들어오고, 발주 확인·발송 처리를 네이버페이에도 같이 보냅니다. <span class="chip">예시</span> 표시는 흐름을 보여 드리려고 넣은 주문입니다.</p>' +
+      '<div class="kpis"><div><b>' + c('결제 완료') + '</b>새 주문(발주 확인 전)</div><div><b>' + c('발주 확인') + '</b>송장 넣을 주문</div><div><b>' + c('발송') + '</b>배송 중</div></div>' +
+      '<p class="row-act"><a href="#orders/print">발주 확인한 주문 출고 목록(인쇄)</a><button type="button" class="ghost" id="ocsv">표 파일(CSV)로 받기</button></p>' +
+      '<div style="overflow-x:auto"><table style="min-width:760px"><thead><tr><th>주문번호</th><th>언제</th><th>결제</th><th>주문하는 분</th><th>상품</th><th class="num">금액</th><th>상태</th></tr></thead><tbody>' +
+      list.map(function (o) { return '<tr><td><a href="#orders/' + esc(o.no) + '">' + esc(o.no) + '</a>' + (o.example ? ' <span class="chip">예시</span>' : '') + '</td><td class="small">' + esc(o.at) + '</td><td>' + CH[o.channel] + '</td><td>' + esc(o.buyer.name) + '</td><td class="small">' + o.items.map(function (i) { return esc(itemName(i)) + ' ×' + i.qty; }).join('<br>') + '</td><td class="num">' + won(o.amount) + '</td><td><b>' + esc(o.status) + '</b></td></tr>'; }).join('') + '</tbody></table></div>';
+    document.getElementById('ocsv').onclick = function () {
+      var rows = [['주문번호', '주문 시각', '결제', '주문하는 분', '주문하는 분 휴대폰', '받는 분', '받는 분 휴대폰', '우편번호', '주소', '상세 주소', '상품(모델·색·사이즈·수량)', '상품 금액', '배송비', '결제 금액', '배송 메모', '택배사', '송장', '상태']];
+      orderList().forEach(function (o) { rows.push([o.no + (o.example ? ' (예시)' : ''), o.at, CH[o.channel], o.buyer.name, o.buyer.phone, o.ship.name, o.ship.phone, o.ship.zip, o.ship.addr, o.ship.addr2, o.items.map(function (i) { return itemName(i) + ' x' + i.qty; }).join(' / '), o.goods, o.shipFee, o.amount, o.ship.memo, o.ship.courier, o.ship.invoice, o.status]); });
+      var csv = '﻿' + rows.map(function (r) { return r.map(function (x) { return '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = '워킹마스터_주문_' + today() + '.csv'; a.click();
+    };
+  }
+  function orderOne(no) {
+    if (no === 'print') return printList();
+    var s = load(); var o = (s.orders || []).filter(function (x) { return x.no === no; })[0];
+    if (!o) { V.innerHTML = '<p>주문을 찾지 못했습니다. <a href="#orders">주문 목록</a></p>'; return; }
+    var sh = o.ship;
+    var act = o.status === '결제 완료' ? '<button type="button" id="oConfirm">발주 확인</button> <button type="button" class="ghost" id="oCancel">주문 취소(결제 취소)</button>' :
+      o.status === '발주 확인' ? '<button type="button" id="oShip">송장 넣고 발송 처리</button> <button type="button" class="ghost" id="oCancel">주문 취소(결제 취소)</button>' :
+      o.status === '발송' ? '<button type="button" id="oDone">배송 완료로</button>' :
+      o.status === '배송 완료' ? '<a href="#returns/new/' + esc(o.no) + '">교환·반품 접수</a>' : '';
+    V.innerHTML = '<p class="small"><a href="#orders">주문 목록</a></p><h2>주문 ' + esc(o.no) + (o.example ? ' <span class="chip">예시</span>' : '') + '</h2>' +
+      '<p>' + esc(o.at) + ' · ' + CH[o.channel] + ' · 지금 <b>' + esc(o.status) + '</b></p>' +
+      '<table><thead><tr><th>상품</th><th class="num">수량</th><th class="num">금액</th><th>재고(이 사이즈)</th></tr></thead><tbody>' +
+      o.items.map(function (i) { var st = stockGet(s, i.key, i.color, i.size); return '<tr><td>' + esc(itemName(i)) + '</td><td class="num">' + i.qty + '</td><td class="num">' + won(i.price * i.qty) + '</td><td class="small">' + (st == null ? '재고 안 넣음' : st + '개') + '</td></tr>'; }).join('') +
+      '<tr><td colspan="2">배송비' + (o.shipFee ? '' : ' (' + (FREE_OVER / 10000) + '만 원 이상 무료)') + '</td><td class="num">' + won(o.shipFee) + '</td><td></td></tr><tr><td colspan="2"><b>결제 금액</b></td><td class="num"><b>' + won(o.amount) + '</b></td><td></td></tr></tbody></table>' +
+      '<div class="card" style="margin-top:16px"><p class="q">받는 분 — ' + esc(sh.name) + ' ' + esc(sh.phone) + '</p><p>(' + esc(sh.zip) + ') ' + esc(sh.addr) + ' ' + esc(sh.addr2) + '</p>' + (sh.memo ? '<p class="small">배송 메모: ' + esc(sh.memo) + '</p>' : '') +
+      (o.status === '발주 확인' ? '<div class="form" style="grid-template-columns:1fr 1fr;max-width:520px"><label>택배사<input id="cour" value="' + esc(sh.courier) + '" placeholder="계약한 택배사(확인 필요)"></label><label>송장 번호<input id="inv" value="' + esc(sh.invoice) + '" inputmode="numeric"></label></div>' : sh.invoice ? '<p>송장: ' + esc(sh.courier) + ' ' + esc(sh.invoice) + '</p>' : '') + '</div>' +
+      '<p class="small">주문하는 분: ' + esc(o.buyer.name) + ' ' + esc(o.buyer.phone) + '</p>' +
+      '<p class="row-act" style="margin-top:14px">' + act + '</p><p class="small" id="oMsg"></p>' +
+      '<h3>지난 일</h3><table><tbody>' + o.hist.map(function (h) { return '<tr><td class="small nowrap">' + esc(h.t) + '</td><td>' + esc(h.what) + '</td></tr>'; }).join('') + '</tbody></table>';
+    var step = function (to, what, fn) { var s = load(); var x = s.orders.filter(function (y) { return y.no === no; })[0]; var b = x.status; if (fn) fn(s, x); x.status = to; x.hist.push({ t: now(), what: what }); save(s); log('주문 ' + no, b, to); orderOne(no); };
+    var b1 = document.getElementById('oConfirm'); if (b1) b1.onclick = function () { step('발주 확인', '발주 확인' + (o.channel === 'naverpay' ? '(네이버페이에도 발주 확인 보냄)' : '')); };
+    var b2 = document.getElementById('oShip'); if (b2) b2.onclick = function () {
+      var cour = document.getElementById('cour').value.trim(), inv = document.getElementById('inv').value.trim();
+      if (!cour || !/^\d{9,14}$/.test(inv)) { document.getElementById('oMsg').textContent = '택배사와 송장 번호(숫자 9~14자리)를 넣어 주세요.'; return; }
+      step('발송', '송장 넣고 발송 처리 — 손님에게 발송 알림톡' + (o.channel === 'naverpay' ? ', 네이버페이에 발송 처리' : ''), function (s, x) { x.ship.courier = cour; x.ship.invoice = inv; });
+    };
+    var b3 = document.getElementById('oDone'); if (b3) b3.onclick = function () { step('배송 완료', '배송 완료'); };
+    var b4 = document.getElementById('oCancel'); if (b4) b4.onclick = function () { ask('이 주문을 취소하고 결제를 취소할까요? 재고를 넣은 사이즈는 수량을 되돌립니다.').then(function (y) { if (y) step('취소', '관리자가 주문 취소(결제 취소)', function (s, x) { x.items.forEach(function (i) { stockAdd(s, i.key, i.color, i.size, i.qty, '주문 취소 ' + no); }); }); }); };
+  }
+  function printList() {
+    var list = orderList().filter(function (o) { return o.status === '발주 확인'; });
+    V.innerHTML = '<p class="small noprint"><a href="#orders">주문 목록</a> · <button type="button" id="pr">인쇄</button></p><h2>출고 목록 ' + today() + '</h2><p class="small">발주 확인한 주문마다 한 줄입니다. 모델·색·사이즈를 보고 꺼내 담습니다.</p>' +
+      '<div style="overflow-x:auto"><table class="print-tbl" style="min-width:640px"><thead><tr><th>주문번호</th><th>받는 분</th><th>주소</th><th>상품(모델·색·사이즈)</th><th>배송 메모</th></tr></thead><tbody>' +
+      (list.length ? list.map(function (o) { return '<tr><td>' + esc(o.no) + (o.example ? '<br>(예시)' : '') + '</td><td>' + esc(o.ship.name) + '<br>' + esc(o.ship.phone) + '</td><td>(' + esc(o.ship.zip) + ') ' + esc(o.ship.addr) + ' ' + esc(o.ship.addr2) + '</td><td>' + o.items.map(function (i) { return esc(itemName(i)) + ' ×' + i.qty; }).join('<br>') + '</td><td>' + esc(o.ship.memo || '—') + '</td></tr>'; }).join('') : '<tr><td colspan="5">발주 확인한 주문이 없습니다.</td></tr>') + '</tbody></table></div>';
+    document.getElementById('pr').onclick = function () { window.print(); };
+  }
+
+  // ---- 재고(색 × 사이즈) ----
+  function stock(key) {
+    var s = load(); var m = key ? model(key) : P.models[0];
+    var zs = sizes(m);
+    V.innerHTML = '<h2>재고 <span class="small">색 × 사이즈</span></h2><p class="small">칸에 남은 수량을 넣어 두면, 운영판에서는 주문이 결제될 때 1씩 빠지고 취소·반품되면 되돌아옵니다(데모는 교환·반품·취소에서만 움직임). 한 색의 사이즈가 모두 0 이 되면 그 색이 ‘품절’로 바뀌고 검색·AI 가 읽는 재고 값도 같이 바뀝니다. 비워 둔 칸은 세지 않습니다. 카페24 공식몰·스마트스토어와 재고를 같이 쓰면 세 곳을 맞춰야 합니다(‘결제 준비’ 메뉴의 재고 맞추기).</p>' +
+      '<p class="row-act">' + P.models.map(function (x) { return x.key === m.key ? '<b>' + esc(x.name) + '</b>' : '<a href="#stock/' + x.key + '">' + esc(x.name) + '</a>'; }).join(' · ') + '</p>' +
+      (zs.length ? '<div style="overflow-x:auto"><table class="stock" style="min-width:' + (120 + zs.length * 58) + 'px"><thead><tr><th>색 \\ 사이즈</th>' + zs.map(function (z) { return '<th class="num">' + z + '</th>'; }).join('') + '<th class="num">합</th></tr></thead><tbody>' +
+        m.colors.map(function (c) { var sum = 0, any = false; return '<tr><th>' + esc(c.name) + ((s.soldout && (s.soldout[m.key] || []).indexOf(c.name) >= 0) ? ' <span class="chip no">품절</span>' : '') + '</th>' + zs.map(function (z) { var v = stockGet(s, m.key, c.name, z); if (v != null) { sum += v; any = true; } return '<td><input type="number" min="0" step="1" inputmode="numeric" data-c="' + esc(c.name) + '" data-z="' + z + '" value="' + (v == null ? '' : v) + '"' + (v === 0 ? ' class="zero"' : '') + ' aria-label="' + esc(c.name) + ' ' + z + ' 재고"></td>'; }).join('') + '<td class="num">' + (any ? sum : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p>이 상품의 사이즈 범위를 읽지 못했습니다. 상품 고치기에서 ‘사이즈’ 칸을 230~285mm 처럼 적어 주세요.</p>') +
+      '<p class="small" style="margin-top:10px">사이즈 칸은 상품 쪽 ‘사이즈’ 값(' + esc(eff(m, 'spec.사이즈')) + ')에서 만듭니다.</p>';
+    V.querySelectorAll('input[data-z]').forEach(function (inp) { inp.onchange = function () {
+      var s = load(); s.stock = s.stock || {}; var c = inp.getAttribute('data-c'), z = inp.getAttribute('data-z'), id = skey(m.key, c, z);
+      var b = s.stock[id]; var v = inp.value === '' ? null : Math.max(0, parseInt(inp.value, 10) || 0);
+      if (v == null) delete s.stock[id]; else s.stock[id] = v; var bs = (s.soldout || {})[m.key] ? s.soldout[m.key].indexOf(c) >= 0 : false;
+      syncSoldout(s, m.key, c); save(s); log('재고 ' + m.name + ' ' + c + ' ' + z, b == null ? '안 넣음' : b, v == null ? '안 넣음' : v);
+      var as = (load().soldout || {})[m.key] ? load().soldout[m.key].indexOf(c) >= 0 : false; if (as !== bs) log(m.name + ' ' + c + ' 품절(재고에서)', bs ? '품절' : '판매 중', as ? '품절' : '판매 중');
+      stock(m.key);
+    }; });
+  }
+
+  // ---- 교환·반품 ----
+  var RST = { '사이즈 교환': ['접수', '회수 중', '검수', '교환품 발송', '완료'], '반품': ['접수', '회수 중', '검수', '환불 완료'] };
+  function retList() {
+    var s = load(); if (s.retSeed !== 1) { s.retSeed = 1; s.returns = (s.returns || []).filter(function (r) { return !r.example; }).concat([
+      { no: 'R-0001', order: 'NTS20261228-011', at: '2027-01-02 10:05', type: '사이즈 교환', reason: '단순 변심(사이즈)', item: { key: 'original-1-0', color: 'Beige', size: '240', qty: 1, price: 109000 }, toSize: '245', status: '접수', hist: [{ t: '2027-01-02 10:05', what: '손님 교환 신청' }], example: true }
+    ]); save(s); }
+    return load().returns;
+  }
+  function deliveredAt(o) { var h = (o.hist || []).filter(function (x) { return x.what === '배송 완료'; })[0]; return h ? h.t.slice(0, 10) : null; }
+  function daysBetween(a, b) { return Math.round((new Date(b) - new Date(a)) / 86400000); }
+  function returns(a, b) {
+    if (a === 'new') return retNew(b); if (a) return retOne(a);
+    var list = retList();
+    V.innerHTML = '<h2>교환·반품</h2><p class="small">배송 완료 뒤 ' + RET_DAYS + '일 안에 신청을 받습니다. 단순 변심 반품은 손님이 반품 배송비 ' + won(RET_FEE) + '을 냅니다(사이트 안내와 같음). 사이즈 교환은 새 사이즈 재고를 먼저 확인합니다. 접수는 배송 완료된 주문 화면의 ‘교환·반품 접수’에서 합니다.</p>' +
+      (list.length ? '<div style="overflow-x:auto"><table style="min-width:640px"><thead><tr><th>번호</th><th>주문</th><th>종류</th><th>상품</th><th>사유</th><th>상태</th></tr></thead><tbody>' + list.map(function (r) { return '<tr><td><a href="#returns/' + r.no + '">' + r.no + '</a>' + (r.example ? ' <span class="chip">예시</span>' : '') + '</td><td><a href="#orders/' + esc(r.order) + '">' + esc(r.order) + '</a></td><td>' + esc(r.type) + '</td><td class="small">' + esc(itemName(r.item)) + (r.toSize ? ' → ' + esc(r.toSize) : '') + '</td><td class="small">' + esc(r.reason) + '</td><td><b>' + esc(r.status) + '</b></td></tr>'; }).join('') + '</tbody></table></div>' : '<p>들어온 교환·반품이 없습니다.</p>');
+  }
+  function retNew(no) {
+    var s = load(); var o = (s.orders || []).filter(function (x) { return x.no === no; })[0]; if (!o) { V.innerHTML = '<p>주문을 찾지 못했습니다.</p>'; return; }
+    var d = deliveredAt(o), late = d ? daysBetween(d, today()) > RET_DAYS : false;
+    V.innerHTML = '<p class="small"><a href="#orders/' + esc(no) + '">주문 ' + esc(no) + '</a></p><h2>교환·반품 접수</h2>' + (late ? '<div class="warn">배송 완료(' + d + ') 뒤 ' + RET_DAYS + '일이 지났습니다. 받을지 먼저 정해 주세요.</div>' : '') +
+      '<form id="rf"><div class="form"><label>상품<select name="it">' + o.items.map(function (i, k) { return '<option value="' + k + '">' + esc(itemName(i)) + '</option>'; }).join('') + '</select></label>' +
+      '<label>종류<select name="type"><option>사이즈 교환</option><option>반품</option></select></label>' +
+      '<label>사유<select name="reason"><option>단순 변심(사이즈)</option><option>단순 변심</option><option>상품 불량</option><option>다른 상품이 옴</option></select></label>' +
+      '<label>바꿀 사이즈(교환일 때)<select name="to"></select></label></div><p class="small" id="rMsg"></p><div class="row-act"><button type="submit">접수</button></div></form>';
+    var f = document.getElementById('rf');
+    var fill = function () { var i = o.items[f.it.value]; f.to.innerHTML = sizes(model(i.key)).filter(function (z) { return z !== i.size; }).map(function (z) { var st = stockGet(load(), i.key, i.color, z); return '<option value="' + z + '">' + z + (st == null ? '' : ' (재고 ' + st + ')') + '</option>'; }).join(''); f.to.disabled = f.type.value !== '사이즈 교환'; };
+    f.it.onchange = fill; f.type.onchange = fill; fill();
+    f.onsubmit = function (e) {
+      e.preventDefault(); var i = o.items[f.it.value]; var ex = f.type.value === '사이즈 교환';
+      if (ex && stockGet(load(), i.key, i.color, f.to.value) === 0) { document.getElementById('rMsg').textContent = '바꿀 사이즈 재고가 0 입니다. 다른 사이즈나 반품으로 안내해 주세요.'; return; }
+      var s = load(); s.returns = s.returns || []; var rno = 'R-' + String(s.returns.length + 1).padStart(4, '0');
+      s.returns.unshift({ no: rno, order: no, at: now(), type: f.type.value, reason: f.reason.value, item: { key: i.key, color: i.color, size: i.size, qty: 1, price: i.price }, toSize: ex ? f.to.value : '', status: '접수', hist: [{ t: now(), what: '관리자 접수' }] });
+      save(s); log('교환·반품 접수 ' + rno, '', f.type.value + ' · ' + itemName(i)); location.hash = '#returns/' + rno;
+    };
+  }
+  function retOne(rno) {
+    var s = load(); var r = (s.returns || []).filter(function (x) { return x.no === rno; })[0]; if (!r) { V.innerHTML = '<p>찾지 못했습니다. <a href="#returns">목록</a></p>'; return; }
+    var flow = RST[r.type], at = flow.indexOf(r.status), next = flow[at + 1];
+    var buyerPays = /단순 변심/.test(r.reason);
+    var refund = r.item.price * r.item.qty;
+    V.innerHTML = '<p class="small"><a href="#returns">교환·반품 목록</a></p><h2>' + esc(r.type) + ' ' + r.no + (r.example ? ' <span class="chip">예시</span>' : '') + '</h2>' +
+      '<p>주문 <a href="#orders/' + esc(r.order) + '">' + esc(r.order) + '</a> · ' + esc(itemName(r.item)) + (r.toSize ? ' → <b>' + esc(r.toSize) + '</b>' : '') + ' · 사유 ' + esc(r.reason) + '</p>' +
+      '<ol class="flow-st">' + flow.map(function (x, k) { return '<li' + (k <= at ? ' class="on"' : '') + '>' + x + '</li>'; }).join('') + '</ol>' +
+      '<div class="card"><p class="q">비용</p><p>' + (buyerPays ? '단순 변심이라 손님이 반품 배송비 <b>' + won(RET_FEE) + '</b>을 냅니다(상자에 동봉, 사이트 안내 그대로).' + (r.type === '사이즈 교환' ? ' 교환품을 다시 보내는 배송비를 따로 받는지는 확인 필요.' : '') : '상품 불량·오배송은 왕복 배송비를 판매자가 냅니다.') + '</p>' +
+      (r.type === '반품' ? '<p>환불할 상품 금액 <b>' + won(refund) + '</b>. 이 반품으로 주문 금액이 ' + (FREE_OVER / 10000) + '만 원 아래로 내려가면 처음 받지 않은 배송비를 빼는지는 확인 필요.</p>' : '') + '</div>' +
+      (next ? '<div class="row-act"><button type="button" id="rNext">' + next + '(으)로</button>' + (r.status === '검수' ? '<label style="display:inline-flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" id="rBad" style="width:auto"> 검수 결과 되팔 수 없음(재고에 넣지 않음)</label>' : '') + '</div>' : '<p><b>끝난 건입니다.</b></p>') +
+      '<h3>지난 일</h3><table><tbody>' + r.hist.map(function (h) { return '<tr><td class="small nowrap">' + esc(h.t) + '</td><td>' + esc(h.what) + '</td></tr>'; }).join('') + '</tbody></table>';
+    var nb = document.getElementById('rNext'); if (nb) nb.onclick = function () {
+      var bad = document.getElementById('rBad') && document.getElementById('rBad').checked;
+      var s = load(); var x = s.returns.filter(function (y) { return y.no === rno; })[0]; var b = x.status; x.status = next; var what = next;
+      var it = x.item;
+      if (next === '교환품 발송') { var ok = stockAdd(s, it.key, it.color, x.toSize, -1, '교환 발송 ' + rno); what += ok ? ' — 새 사이즈 재고 1 뺌' : ''; }
+      if ((next === '교환품 발송' || next === '환불 완료') && x.goodBack == null) { x.goodBack = !bad; }
+      if (next === '환불 완료') what += ' — ' + won(refund) + ' 결제 취소(부분 취소)' + (x.order ? '' : '');
+      if ((next === '완료' || next === '환불 완료') && x.goodBack) { var ok2 = stockAdd(s, it.key, it.color, it.size, 1, '돌아온 상품 ' + rno); if (ok2) what += ' — 돌아온 사이즈 재고 1 더함'; }
+      x.hist.push({ t: now(), what: what }); save(s); log('교환·반품 ' + rno, b, next); retOne(rno);
+    };
+  }
+
+  // ---- 결제 준비(나인투식스 명의로 할 일) ----
+  var READY = [
+    ['카페24 공식몰을 계속 같이 쓸지 정하기', '대표님', '—', '같이 쓰면 재고·회원을 두 곳에서 맞춰야 하고, 옮기면 회원·적립금 이전과 리뷰 1,221건을 어떻게 할지 정해야 합니다'],
+    ['카드 결제(PG) 상점 계약', '나인투식스', '토스페이먼츠 등', '서류가 갖춰지면 약 7영업일. 실제 판매 사이트에 결제 연동이 끝나 있어야 심사하는 곳이 있어 우리 연동과 함께 진행'],
+    ['네이버페이 주문형 가맹(독립몰)', '나인투식스 신청 · 우리 연동', '네이버페이 센터', '지금 공식몰 네이버페이는 카페24 연동이라 새로 신청. 가맹 승인 → 샌드박스 개발 → 네이버 검수 → 운영 키'],
+    ['카카오페이', '나인투식스', 'PG 결제창 또는 따로 가맹', 'PG 결제창 안 간편결제로 받을지, 따로 가맹할지 정하기'],
+    ['네이버·카카오 로그인 앱과 심사', '나인투식스 계정 · 우리는 멤버', '네이버 개발자센터 · 카카오 디벨로퍼스', '이름·휴대폰·배송지를 받으려면 사업자 확인·동의항목 심사(3~5영업일)'],
+    ['택배 계약 정보(택배사·계약 코드)', '나인투식스', '—', '송장 넣기·배송 조회. 지금 공식몰과 같은 택배사면 그대로'],
+    ['카카오톡 채널 + 알림톡 템플릿 검수', '나인투식스 채널 · 템플릿은 우리', '카카오 비즈니스', '주문 접수·발송·교환 알림'],
+    ['도메인 www.moolkung.com 연결', '나인투식스(도메인 관리 계정)', '도메인 등록 업체', 'DNS 를 우리 서버로. 결제·로그인 연동 주소가 이 주소로 등록됩니다'],
+    ['재고 맞추기(같이 팔 때)', '나인투식스 허락 · 우리 연동', '카페24 개발자센터 앱 설치 · 네이버 커머스API', '공식몰·스마트스토어와 재고를 같이 쓰면 필요. 우리 몰만 쓰면 필요 없음'],
+    ['이용약관·개인정보 처리방침을 우리 몰 기준으로', '우리 초안 · 대표님 확인', '—', '결제·배송·알림톡 수탁사(PG·택배·발송 업체)를 적어야 합니다'],
+    ['통신판매업 신고 소재지 확인', '대표님', '마포구청', '메일 서명의 평촌 주소와 반품 주소(오비즈타워)가 달라 어느 쪽을 쓸지 확인']
+  ];
+  function ready() {
+    var s = load(), st = s.ready || {}, SS = ['안 함', '신청함', '끝'];
+    var done = READY.filter(function (r, i) { return st[i] === '끝'; }).length;
+    V.innerHTML = '<h2>결제 준비 <span class="small">' + done + ' / ' + READY.length + ' 끝</span></h2><p class="small">이 사이트에서 바로 주문·결제를 받으려면 나인투식스 명의로 해야 하는 일입니다. 키·비밀번호는 우리 서버의 비밀값으로만 두고 이 화면에 적지 않습니다. 결제 계약이 끝나기 전에는 주문·재고·교환 화면을 예시 주문으로 미리 맞춰 둡니다.</p>' +
+      '<div style="overflow-x:auto"><table style="min-width:820px"><thead><tr><th>할 일</th><th>누가</th><th>어디서</th><th>왜·막히면</th><th>상태</th></tr></thead><tbody>' +
+      READY.map(function (r, i) { return '<tr><td><b>' + esc(r[0]) + '</b></td><td class="small">' + esc(r[1]) + '</td><td class="small">' + esc(r[2]) + '</td><td class="small">' + esc(r[3]) + '</td><td class="nowrap"><select data-r="' + i + '" style="min-width:6.5em;width:auto">' + SS.map(function (x) { return '<option' + ((st[i] || '안 함') === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></td></tr>'; }).join('') + '</tbody></table></div>';
+    V.querySelectorAll('select[data-r]').forEach(function (sel) { sel.onchange = function () { var s = load(); s.ready = s.ready || {}; var i = sel.getAttribute('data-r'); var b = s.ready[i] || '안 함'; s.ready[i] = sel.value; save(s); log('결제 준비 · ' + READY[i][0], b, sel.value); ready(); }; });
+  }
+
 })();

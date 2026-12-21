@@ -58,3 +58,22 @@ legend { font-weight:700; padding:0 6px; }
 .paths { display: grid; gap: 8px; margin: 0 0 8px; }
 .path { display: flex; gap: 10px; align-items: flex-start; border: 1px solid #d9dce1; border-radius: 3px; padding: 10px 12px; font-weight: 400; }
 .path input { width: auto; margin-top: 4px; }
+
+/* 주문·재고·교환 (12-21) */
+.chip.ok { border-color:#1546a0; color:#1546a0; }
+.chip.no { border-color:var(--red); color:var(--red); }
+.card { border:1px solid var(--line); border-top:2px solid var(--ink); border-radius:3px; padding:14px 16px; margin:0 0 16px; }
+.card .q { font-weight:700; font-size:17px; margin:0 0 6px; }
+.kpis { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); border-top:2px solid var(--ink); border-bottom:1px solid var(--line); margin:14px 0 16px; }
+.kpis > div { padding:12px 14px 12px 0; font-size:14px; color:var(--ink2); }
+.kpis b { display:block; font-size:26px; color:var(--ink); font-variant-numeric:tabular-nums; }
+td.nowrap { width:1%; white-space:nowrap; padding-right:18px; }
+.print-tbl td { vertical-align:top; }
+table.stock td { padding:4px; }
+table.stock input { width:52px; min-height:36px; padding:4px 6px; text-align:right; font-variant-numeric:tabular-nums; }
+table.stock input.zero { border-color:var(--red); color:var(--red); font-weight:700; }
+.flow-st { list-style:none; display:flex; flex-wrap:wrap; gap:0; padding:0; margin:14px 0 16px; border-top:2px solid var(--ink); }
+.flow-st li { padding:8px 14px 8px 0; margin-right:14px; color:var(--ink2); font-size:14.5px; }
+.flow-st li.on { color:var(--ink); font-weight:700; }
+@media print { .side, .noprint { display:none !important; } .app { display:block; } .view { padding:0; } }
+.app > * { min-width:0; }
