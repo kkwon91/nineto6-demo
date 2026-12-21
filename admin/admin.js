@@ -178,7 +178,7 @@
     var s = load(); var on = s.logins || {}; LOGINS.forEach(function (l) { if (on[l.k] == null) on[l.k] = l.pick; });
     var path = s.orderPath || 'p3';
     V.innerHTML = '<h2>회원·로그인</h2><p class="small">회원 정보·적립금·주문은 지금 공식몰(카페24)에 있습니다. 이 화면은 어디서 로그인·결제하는지와, 우리 몰로 옮길 때 켤 간편 로그인을 정리합니다. 키·비밀값은 여기에 적지 않습니다.</p>' +
-      '<h3>주문·결제를 어디서</h3><div class="paths">' + PATHS.map(function (x) { return '<label class="path"><input type="radio" name="op" value="' + x.k + '"' + (x.k === path ? ' checked' : '') + '><span><b>' + x.name + '</b><br>' + esc(x.d) + '</span></label>'; }).join('') + '</div>' +
+      memberTable() + '<h3>주문·결제를 어디서</h3><div class="paths">' + PATHS.map(function (x) { return '<label class="path"><input type="radio" name="op" value="' + x.k + '"' + (x.k === path ? ' checked' : '') + '><span><b>' + x.name + '</b><br>' + esc(x.d) + '</span></label>'; }).join('') + '</div>' +
       '<p class="small">' + (path === 'p3' ? '우리 몰에서 결제하는 쪽으로 준비합니다. 결제 계약이 끝나기 전까지 사이트의 ‘로그인’·‘주문’ 버튼은 공식몰로 갑니다. 할 일은 ‘결제 준비’ 메뉴에 있습니다.' : path === 'p1' ? '지금 사이트의 ‘로그인’ 쪽은 공식몰 로그인 화면으로 갑니다.' : '데모라 고르기만 기록합니다. 운영에서는 이 선택에 맞춰 로그인·주문 버튼이 바뀝니다.') + '</p>' +
       '<h3>간편 로그인</h3><table><thead><tr><th>켬</th><th>로그인</th><th>지금 공식몰</th><th>우리 몰에 붙이려면</th><th>받는 정보</th></tr></thead><tbody>' +
       LOGINS.map(function (l) { return '<tr><td><input type="checkbox" style="width:auto" data-l="' + l.k + '"' + (on[l.k] ? ' checked' : '') + ' aria-label="' + l.name + ' 켜기"></td><td><b>' + l.name + '</b></td><td>' + esc(l.now) + '</td><td>' + esc(l.own) + '</td><td>' + esc(l.get) + '</td></tr>'; }).join('') + '</tbody></table>' +
@@ -301,7 +301,7 @@
   function stock(key) {
     var s = load(); var m = key ? model(key) : P.models[0];
     var zs = sizes(m);
-    V.innerHTML = '<h2>재고 <span class="small">색 × 사이즈</span></h2><p class="small">칸에 남은 수량을 넣어 두면, 운영판에서는 주문이 결제될 때 1씩 빠지고 취소·반품되면 되돌아옵니다(데모는 교환·반품·취소에서만 움직임). 한 색의 사이즈가 모두 0 이 되면 그 색이 ‘품절’로 바뀌고 검색·AI 가 읽는 재고 값도 같이 바뀝니다. 비워 둔 칸은 세지 않습니다. 카페24 공식몰·스마트스토어와 재고를 같이 쓰면 세 곳을 맞춰야 합니다(‘결제 준비’ 메뉴의 재고 맞추기).</p>' +
+    V.innerHTML = '<h2>재고 <span class="small">색 × 사이즈</span></h2><p class="small">칸에 남은 수량을 넣어 두면, 운영판에서는 주문이 결제될 때 1씩 빠지고 취소·반품되면 되돌아옵니다(데모도 홈페이지 주문서로 주문하면 빠짐). 한 색의 사이즈가 모두 0 이 되면 그 색이 ‘품절’로 바뀌고 검색·AI 가 읽는 재고 값도 같이 바뀝니다. 비워 둔 칸은 세지 않습니다. 카페24 공식몰·스마트스토어와 재고를 같이 쓰면 세 곳을 맞춰야 합니다(‘결제 준비’ 메뉴의 재고 맞추기).</p>' +
       '<p class="row-act">' + P.models.map(function (x) { return x.key === m.key ? '<b>' + esc(x.name) + '</b>' : '<a href="#stock/' + x.key + '">' + esc(x.name) + '</a>'; }).join(' · ') + '</p>' +
       (zs.length ? '<div style="overflow-x:auto"><table class="stock" style="min-width:' + (120 + zs.length * 58) + 'px"><thead><tr><th>색 \\ 사이즈</th>' + zs.map(function (z) { return '<th class="num">' + z + '</th>'; }).join('') + '<th class="num">합</th></tr></thead><tbody>' +
         m.colors.map(function (c) { var sum = 0, any = false; return '<tr><th>' + esc(c.name) + ((s.soldout && (s.soldout[m.key] || []).indexOf(c.name) >= 0) ? ' <span class="chip no">품절</span>' : '') + '</th>' + zs.map(function (z) { var v = stockGet(s, m.key, c.name, z); if (v != null) { sum += v; any = true; } return '<td><input type="number" min="0" step="1" inputmode="numeric" data-c="' + esc(c.name) + '" data-z="' + z + '" value="' + (v == null ? '' : v) + '"' + (v === 0 ? ' class="zero"' : '') + ' aria-label="' + esc(c.name) + ' ' + z + ' 재고"></td>'; }).join('') + '<td class="num">' + (any ? sum : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p>이 상품의 사이즈 범위를 읽지 못했습니다. 상품 고치기에서 ‘사이즈’ 칸을 230~285mm 처럼 적어 주세요.</p>') +
@@ -386,8 +386,8 @@
     ['카카오톡 채널 + 알림톡 템플릿 검수', '나인투식스 채널 · 템플릿은 우리', '카카오 비즈니스', '주문 접수·발송·교환 알림'],
     ['도메인 www.moolkung.com 연결', '나인투식스(도메인 관리 계정)', '도메인 등록 업체', 'DNS 를 우리 서버로. 결제·로그인 연동 주소가 이 주소로 등록됩니다'],
     ['재고 맞추기(같이 팔 때)', '나인투식스 허락 · 우리 연동', '카페24 개발자센터 앱 설치 · 네이버 커머스API', '공식몰·스마트스토어와 재고를 같이 쓰면 필요. 우리 몰만 쓰면 필요 없음'],
-    ['이용약관·개인정보 처리방침을 우리 몰 기준으로', '우리 초안 · 대표님 확인', '—', '결제·배송·알림톡 수탁사(PG·택배·발송 업체)를 적어야 합니다'],
-    ['통신판매업 신고 소재지 확인', '대표님', '마포구청', '메일 서명의 평촌 주소와 반품 주소(오비즈타워)가 달라 어느 쪽을 쓸지 확인']
+    ['이용약관·개인정보 처리방침을 우리 몰 기준으로', '우리 초안 · 대표님 확인', '—', '결제·배송·알림톡 수탁사(PG·택배·발송 업체)와 개인정보 보호 책임자를 적어야 합니다. 홈페이지에는 자리만 만들어 둠'],
+    ['반품 주소 확인', '대표님', '—', '메일 서명의 평촌 주소와 홈페이지 반품 주소(오비즈타워)가 다름']
   ];
   function ready() {
     var s = load(), st = s.ready || {}, SS = ['안 함', '신청함', '끝'];
@@ -398,4 +398,9 @@
     V.querySelectorAll('select[data-r]').forEach(function (sel) { sel.onchange = function () { var s = load(); s.ready = s.ready || {}; var i = sel.getAttribute('data-r'); var b = s.ready[i] || '안 함'; s.ready[i] = sel.value; save(s); log('결제 준비 · ' + READY[i][0], b, sel.value); ready(); }; });
   }
 
+
+  function memberTable() {
+    var s = load(), ms = s.members || [], os = s.orders || [];
+    return '<h3>회원 <span class="small">우리 몰 미리보기</span></h3>' + (ms.length ? '<div style="overflow-x:auto"><table style="min-width:640px"><thead><tr><th>로그인</th><th>이름</th><th>휴대폰</th><th>가입·약관 동의</th><th class="num">주문</th><th>받은 동의</th></tr></thead><tbody>' + ms.map(function (m) { return '<tr><td>' + esc(m.providerName) + '</td><td>' + esc(m.name) + '</td><td>' + esc(String(m.phone).replace(/(\d{3})-?(\d{3,4})-?(\d{4})/, '$1-****-$3')) + '</td><td class="small">' + esc(m.termsAt) + '</td><td class="num">' + os.filter(function (o) { return o.member === m.id; }).length + '</td><td class="small">' + esc((m.agreed || []).join(', ')) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p>아직 회원이 없습니다. 홈페이지 <a href="../shop/login/" target="_blank" rel="noopener">로그인 미리보기</a>에서 네이버·카카오 버튼을 눌러 시험해 보세요.</p>');
+  }
 })();
