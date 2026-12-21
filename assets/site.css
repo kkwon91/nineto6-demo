@@ -274,3 +274,7 @@ b, strong { font-weight: 700; }
 }
 @media (max-width: 720px) { br.pc { display: none; } }
 .places .pl-c img { object-position: 50% 20%; }
+/* 컬러별 제품 사진(노션 공유파일 12-21) */
+.colors a.has-ph { flex-direction: column; justify-content: flex-start; gap: 4px; padding: 4px 4px 6px; width: 84px; font-size: 13px; text-align: center; line-height: 1.25; }
+.colors a.has-ph img { width: 74px; height: 74px; object-fit: cover; border-radius: 2px; background: #f2f2f2; }
+.colors a.has-ph[aria-current="true"] { border: 2px solid var(--ink); padding: 3px 3px 5px; }
