@@ -34,7 +34,7 @@
   function route() {
     var h = (location.hash || '#home').slice(1).split('/');
     document.querySelectorAll('#menu a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-v') === h[0]); });
-    var R = { home: home, orders: orders, returns: returns, stock: stock, products: products, soldout: soldout, notice: notice, inbox: inbox, member: member, ready: ready, log: logView };
+    var R = { home: home, orders: orders, returns: returns, stock: stock, products: products, soldout: soldout, notice: notice, inbox: inbox, member: member, ready: ready, monitor: monitor, log: logView };
     R[h[0]] ? R[h[0]](h[1], h[2]) : home();
     window.scrollTo(0, 0);
   }
@@ -398,6 +398,57 @@
     V.querySelectorAll('select[data-r]').forEach(function (sel) { sel.onchange = function () { var s = load(); s.ready = s.ready || {}; var i = sel.getAttribute('data-r'); var b = s.ready[i] || '안 함'; s.ready[i] = sel.value; save(s); log('결제 준비 · ' + READY[i][0], b, sel.value); ready(); }; });
   }
 
+
+  // ---- 모니터(12-22 필수, 규격 homepage-core/references/admin-monitor.md) ----
+  // 데모: 방문·조회·문의·구매 단추는 '예시'(화면 구성만), AI 답·검색 색인은 공개 전이라 '미측정'.
+  // 운영판: 집계 작업이 채운 표만 읽고, /api/growthax/v1/ping·stats 를 연다(영업 어드민이 읽음).
+  var SRC = [['naver', '네이버 검색', '#1e8e3e'], ['google', '구글 검색', '#1546a0'], ['ai', 'AI 답변', '#0f766e'], ['etc', '기타(빙·다음·SNS·광고)', '#8a8f98'], ['direct', '직접·앱', '#c9ced6']];
+  function demoStats() {
+    var seed = 20261222; var rnd = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    var base = { naver: 34, google: 13, ai: 3, etc: 6, direct: 18 }, days = [], t = new Date();
+    for (var i = 29; i >= 0; i--) {
+      var d = new Date(t.getTime() - i * 864e5), wk = d.getDay() === 0 || d.getDay() === 6 ? 0.75 : 1, grow = 0.8 + (29 - i) * 0.012, row = { day: d.toISOString().slice(0, 10) };
+      SRC.forEach(function (s) { row[s[0]] = Math.round(base[s[0]] * wk * grow * (0.7 + rnd() * 0.6)); });
+      row.views = Math.round((row.naver + row.google + row.ai + row.etc + row.direct) * (1.9 + rnd() * 0.5));
+      row.leads = rnd() < 0.35 ? 1 : 0; row.clicks = Math.round(2 + rnd() * 6);
+      days.push(row);
+    }
+    return days;
+  }
+  function sum(rows, k) { return rows.reduce(function (a, r) { return a + (k ? r[k] : SRC.reduce(function (b, s) { return b + r[s[0]]; }, 0)); }, 0); }
+  function delta(a, b) { if (!b) return '—'; var p = Math.round((a - b) / b * 100); return (p > 0 ? '▲ ' : p < 0 ? '▼ ' : '') + Math.abs(p) + '%'; }
+  function monitor() {
+    var D = demoStats(), w1 = D.slice(-7), w0 = D.slice(-14, -7);
+    var max = Math.max.apply(null, D.map(function (r) { return sum([r]); })), W = 30 * 22, H = 160;
+    var bars = D.map(function (r, i) { var y = H; return SRC.map(function (s) { var h = r[s[0]] / max * (H - 10); y -= h; return '<rect x="' + (i * 22 + 3) + '" y="' + y.toFixed(1) + '" width="16" height="' + h.toFixed(1) + '" fill="' + s[2] + '"><title>' + r.day + ' ' + s[1] + ' ' + r[s[0]] + '</title></rect>'; }).join(''); }).join('');
+    var ticks = D.map(function (r, i) { return i % 7 === 6 ? '<text x="' + (i * 22 + 11) + '" y="' + (H + 16) + '" text-anchor="middle" font-size="11" fill="#3d424c">' + r.day.slice(5).replace('-', '.') + '</text>' : ''; }).join('');
+    var row = function (name, a, b, ex) { return '<tr><td>' + name + (ex ? '<span class="chip">예시</span>' : '') + '</td><td class="num">' + a + '</td><td class="num">' + b + '</td><td class="num nowrap">' + (typeof a === 'number' ? delta(a, b) : '—') + '</td></tr>'; };
+    var unm = function (name, why) { return '<tr><td>' + name + '<br><span class="small">' + why + '</span></td><td class="num">미측정</td><td class="num">미측정</td><td class="num">—</td></tr>'; };
+    var pages = [['/', '첫 화면'], ['/products/original-2-0/', 'Moolkung Original 2.0'], ['/size-guide/', '사이즈 가이드'], ['/products/honeycomb-1-0/', 'Honeycomb 1.0'], ['/work-comfort/', '오래 서서 일하는 분께'], ['/faq/', '자주 묻는 질문']];
+    var pv = sum(w1, 'views'), share = [0.31, 0.17, 0.12, 0.09, 0.07, 0.05];
+    V.innerHTML = '<h2>모니터</h2>' +
+      '<p class="small">이 홈페이지에 누가 어디서 들어와 무엇을 보고, 얼마나 문의·구매로 이어졌는지 봅니다. <b>지금은 공개 전 데모</b>라 방문·조회·문의·단추 숫자는 화면 구성을 보여 드리는 <b>예시</b>이고, AI 답·검색 색인은 아직 재지 않았습니다(미측정). moolkung.com 에 공개하면 매일 새벽 집계한 실제 숫자로 바뀝니다.</p>' +
+      '<h3>최근 7일과 그 전 7일</h3><div style="overflow-x:auto"><table class="mon-t"><thead><tr><th>항목</th><th class="num">최근 7일</th><th class="num">그 전 7일</th><th class="num">변화</th></tr></thead><tbody>' +
+      row('<b>방문 합계</b>', sum(w1), sum(w0), true) +
+      SRC.map(function (s) { return row('· ' + s[1], sum(w1, s[0]), sum(w0, s[0]), true); }).join('') +
+      row('조회수', sum(w1, 'views'), sum(w0, 'views'), true) +
+      row('문의 접수', sum(w1, 'leads'), sum(w0, 'leads'), true) +
+      row('구매 단추 누름(주문서·공식몰)', sum(w1, 'clicks'), sum(w0, 'clicks'), true) +
+      unm('AI 답에 우리 링크(인용)', '질문 세트를 정한 뒤 매주 월요일 잼') +
+      unm('AI 답에 이름(언급)', '질문 세트를 정한 뒤 매주 월요일 잼') +
+      unm('검색에 색인된 쪽', '공개 뒤 첫 집계(서치콘솔·서치어드바이저 연결)') +
+      '</tbody></table></div>' +
+      '<h3>날짜별 방문 · 들어온 경로 <span class="chip">예시</span></h3><p class="small">최근 30일. 막대에 손을 올리면 그날 숫자가 보입니다.</p>' +
+      '<div style="overflow-x:auto"><svg viewBox="0 0 ' + W + ' ' + (H + 22) + '" width="' + W + '" height="' + (H + 22) + '" role="img" aria-label="최근 30일 날짜별 방문, 경로별로 쌓은 막대">' + bars + ticks + '</svg></div>' +
+      '<p class="mon-legend">' + SRC.map(function (s) { return '<span><i style="background:' + s[2] + '"></i>' + s[1] + '</span>'; }).join('') + '</p>' +
+      '<h3>많이 본 쪽 <span class="chip">예시</span></h3><div style="overflow-x:auto"><table class="mon-t"><thead><tr><th>쪽</th><th class="num">최근 7일 조회</th></tr></thead><tbody>' +
+      pages.map(function (p, i) { return '<tr><td>' + esc(p[1]) + ' <span class="small">' + esc(p[0]) + '</span></td><td class="num">' + Math.round(pv * share[i]) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<h3>AI 답</h3><p>미측정 · 다음 측정: 질문 세트(예: “오래 서 있는 일 신발 추천”, “실리콘 인솔 운동화”, “물컹슈즈 사이즈”)를 대표님과 정한 뒤 매주 월요일 오전. ChatGPT·Gemini·Perplexity 에 물어 우리 링크가 붙은 비율(인용)과 이름이 나온 비율(언급)을 질문별·엔진별로 보여 드립니다.</p>' +
+      '<h3>검색 발견</h3><p>미측정 · 다음 집계: moolkung.com 공개 다음 날. 구글 서치콘솔과 네이버 서치어드바이저에 사이트맵을 내고, 공개한 쪽 가운데 색인된 쪽 수와 검색어별 유입을 보여 드립니다.</p>' +
+      '<h3>AEO 준비도 <span class="small">12-22 빌드 기준</span></h3><ul class="mon-ready">' +
+      [['사이트맵(sitemap.xml)', 1], ['AI 안내 파일(llms.txt)', 1], ['상품 구조화 데이터(Product·가격·재고)', 1], ['자주 묻는 질문 = 화면 문답과 같은 구조화 데이터', 1], ['회사 정보(Organization)', 1], ['검색 봇 허용(robots.txt) — 공개 때 엶', 0], ['대표 주소(canonical) moolkung.com — DNS 연결 뒤', 0]].map(function (x) { return '<li><span class="chip mon-' + (x[1] ? 'y">갖춤' : 'n">공개 때') + '</span> ' + x[0] + '</li>'; }).join('') + '</ul>' +
+      '<h3>영업 어드민 연동</h3><p class="small">공개 뒤 이 홈페이지 서버에 통계 창구(<code>/api/growthax/v1/ping</code>, <code>/api/growthax/v1/stats</code>)를 엽니다. 데이터노우즈 영업 어드민이 이 창구로 최근 7일과 그 전 7일을 읽어 갑니다. 통계 읽기 열쇠는 운영 관리자 ‘연동’ 화면에서 담당자가 직접 만들어 넣습니다(데모에는 열쇠가 없습니다).</p>';
+  }
 
   function memberTable() {
     var s = load(), ms = s.members || [], os = s.orders || [];

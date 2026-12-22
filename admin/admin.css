@@ -60,7 +60,7 @@ legend { font-weight:700; padding:0 6px; }
 .path input { width: auto; margin-top: 4px; }
 
 /* 주문·재고·교환 (12-21) */
-.chip.ok { border-color:#1546a0; color:#1546a0; }
+.chip.ok { border-color:#1546a0; color:#1546a0; border-radius:2px; padding:0 6px; margin:0 0 0 6px; }
 .chip.no { border-color:var(--red); color:var(--red); }
 .card { border:1px solid var(--line); border-top:2px solid var(--ink); border-radius:3px; padding:14px 16px; margin:0 0 16px; }
 .card .q { font-weight:700; font-size:17px; margin:0 0 6px; }
@@ -77,3 +77,12 @@ table.stock input.zero { border-color:var(--red); color:var(--red); font-weight:
 .flow-st li.on { color:var(--ink); font-weight:700; }
 @media print { .side, .noprint { display:none !important; } .app { display:block; } .view { padding:0; } }
 .app > * { min-width:0; }
+.mon-legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:14px; margin:6px 0 22px; }
+.mon-legend i { display:inline-block; width:12px; height:12px; margin-right:6px; vertical-align:-1px; }
+.mon-ready { list-style:none; padding:0; margin:0 0 22px; }
+.mon-ready li { padding:6px 0; border-bottom:1px solid var(--line); }
+.mon-ready .chip { margin:0 8px 0 0; min-width:4.2em; text-align:center; }
+.chip.mon-y { border-color:#1546a0; color:#1546a0; }
+.chip.mon-n { border-color:var(--red); color:var(--red); }
+.mon-t { width:100%; }
+@media (max-width:600px) { .mon-t th, .mon-t td { padding-left:4px; padding-right:4px; font-size:14px; } .mon-t .chip { margin-left:3px; } }
