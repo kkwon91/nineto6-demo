@@ -11,8 +11,8 @@
   var now = function () { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   var M = {}; D.models.forEach(function (m) { M[m.key] = m; });
   var sk = function (k, c, z) { return k + '|' + c + '|' + z; };
-  var stockOf = function (s, k, c, z) { var v = (s.stock || {})[sk(k, c, z)]; return v == null ? null : v; };
-  var isSoldColor = function (s, k, c) { return ((s.soldout || {})[k] || []).indexOf(c) >= 0; };
+  var stockOf = function (s, k, c, z) { var v = (s.stock || {})[sk(k, c, z)]; if (v != null) return v; var on = ((D.on || {})[k] || {})[c]; return on && on.indexOf(z) < 0 ? 0 : null; }; // 관리자 재고가 없으면 공식몰 판매 옵션(on)을 따름
+  var isSoldColor = function (s, k, c) { var on = ((D.on || {})[k] || {})[c]; if (on && !on.length) return true; return ((s.soldout || {})[k] || []).indexOf(c) >= 0; };
   var sum = function (items) { var g = items.reduce(function (a, i) { return a + i.price * i.qty; }, 0); var sh = g >= D.free_over || !g ? 0 : D.ship_fee; return { goods: g, ship: sh, total: g + sh }; };
   var label = function (i) { return M[i.key].name + ' · ' + i.color + ' · ' + i.size + (/~/.test(i.size) ? '' : 'mm'); };
   var me = function () { var s = load(); var id = sessionStorage.getItem('wm.me'); return id ? (s.members || []).filter(function (x) { return x.id === id; })[0] || null : null; };
@@ -34,7 +34,7 @@
     var chips = document.querySelectorAll('.colors [data-pick]');
     var pressed = function () { chips.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-pick') === fc.value ? 'true' : 'false'); }); };
     fc.addEventListener('change', function () { paint(); pressed(); var a = document.querySelector('.colors [data-pick="' + fc.value + '"][data-img]'); if (a) a.dispatchEvent(new Event('mouseenter')); });
-    chips.forEach(function (b) { b.addEventListener('click', function () { var o = Array.prototype.filter.call(fc.options, function (x) { return x.value === b.getAttribute('data-pick'); })[0]; if (!o || o.disabled) { msg.classList.remove('ok'); msg.textContent = b.getAttribute('data-pick') + '은(는) 품절입니다.'; return; } fc.value = o.value; fc.dispatchEvent(new Event('change')); fz.focus(); }); });
+    chips.forEach(function (b) { b.addEventListener('click', function () { var o = Array.prototype.filter.call(fc.options, function (x) { return x.value === b.getAttribute('data-pick'); })[0]; if (!o || o.disabled) { msg.classList.remove('ok'); msg.textContent = b.getAttribute('data-pick') + ' 컬러는 지금 품절입니다.'; return; } fc.value = o.value; fc.dispatchEvent(new Event('change')); fz.focus(); }); });
     paint();
     var put = function (go) {
       msg.textContent = ''; msg.classList.remove('ok');
@@ -98,7 +98,7 @@
       var no = 'NTS' + day + '-' + String(100 + seq).slice(1).padStart(3, '0'); var t = sum(items); var pay = f.pay.value;
       var o = { no: no, at: now(), channel: pay, member: who ? who.id : null, buyer: { name: f.bname.value.trim(), phone: normPhone(f.bphone.value), email: f.bmail.value.trim() }, ship: { name: f.rname.value.trim(), phone: normPhone(f.rphone.value), zip: f.zip.value.trim(), addr: f.addr.value.trim(), addr2: f.addr2.value.trim(), memo: f.memo.value, courier: '', invoice: '' }, items: items.map(function (i) { return { key: i.key, color: i.color, size: i.size, qty: i.qty, price: i.price }; }), goods: t.goods, shipFee: t.ship, amount: t.total, status: '결제 완료', hist: [{ t: now(), what: (pay === 'naverpay' ? '네이버페이' : '카드·간편결제') + ' 결제 완료(미리보기)' }] };
       s.orders.unshift(o);
-      o.items.forEach(function (i) { var id = sk(i.key, i.color, i.size); if (s.stock && s.stock[id] != null) { s.stock[id] = Math.max(0, s.stock[id] - i.qty); var zs = D.sizes[i.key] || []; var vals = zs.map(function (z) { return stockOf(s, i.key, i.color, z); }).filter(function (v) { return v != null; }); if (vals.length && vals.every(function (v) { return v === 0; })) { s.soldout = s.soldout || {}; s.soldout[i.key] = (s.soldout[i.key] || []).filter(function (c) { return c !== i.color; }).concat([i.color]); } } });
+      o.items.forEach(function (i) { var id = sk(i.key, i.color, i.size); if (s.stock && s.stock[id] != null) { s.stock[id] = Math.max(0, s.stock[id] - i.qty); var zs = D.sizes[i.key] || []; var vals = zs.map(function (z) { return stockOf(s, i.key, i.color, z); }); if (vals.length && vals.every(function (v) { return v === 0; })) { s.soldout = s.soldout || {}; s.soldout[i.key] = (s.soldout[i.key] || []).filter(function (c) { return c !== i.color; }).concat([i.color]); } } });
       if (who) { var mm = (s.members || []).filter(function (x) { return x.id === who.id; })[0]; if (mm && !(mm.addrs || []).length) mm.addrs = [{ name: o.ship.name, phone: o.ship.phone, zip: o.ship.zip, addr: o.ship.addr, addr2: o.ship.addr2 }]; }
       s.cart = []; s.log = s.log || []; s.log.unshift({ t: now(), who: '손님(미리보기)', what: '새 주문 ' + no, before: '', after: won(t.total) });
       save(s); sessionStorage.setItem('wm.last', no + '|' + o.buyer.phone); location.href = BASE + 'shop/done/';
